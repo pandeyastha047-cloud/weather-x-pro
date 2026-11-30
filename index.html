@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WEATHER X PRO</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#050b1f;--bg2:#0b2a6b;--glass:rgba(255,255,255,.07);--bd:rgba(120,170,255,.22);--tx:#eaf1ff;--mu:#9db4e6;--ac:#2f8cff;--ac2:#00d4ff;--warn:#ffb020;--bad:#ff4d5e}
+[data-theme=light]{--bg1:#e8f1ff;--bg2:#b9d4ff;--glass:rgba(255,255,255,.7);--bd:rgba(30,80,170,.2);--tx:#0b1f4a;--mu:#47608f}
+*{box-sizing:border-box}
+body{margin:0;font-family:Sora,system-ui,sans-serif;color:var(--tx);min-height:100vh;background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed}
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.sky.clear{background:radial-gradient(circle at 85% 8%,rgba(255,200,80,.35),transparent 40%)}
+.sky.night{background:radial-gradient(circle at 85% 8%,rgba(160,190,255,.3),transparent 30%)}
+.sky.cloud,.sky.fog{background:radial-gradient(ellipse at 20% 20%,rgba(255,255,255,.14),transparent 50%),radial-gradient(ellipse at 80% 60%,rgba(255,255,255,.1),transparent 50%);background-size:140% 140%;animation:drift 18s ease-in-out infinite alternate}
+.sky.rain::after,.sky.storm::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(105deg,transparent 0 14px,rgba(150,200,255,.28) 14px 15px);animation:fall .5s linear infinite}
+.sky.storm{background:rgba(0,0,20,.35);animation:flash 6s infinite}
+.sky.snow{background:radial-gradient(circle,rgba(255,255,255,.5) 1.5px,transparent 2px) 0 0/40px 40px;animation:snow 4s linear infinite}
+@keyframes drift{to{background-position:100% 100%}}@keyframes fall{to{background-position:-30px 60px}}@keyframes snow{to{background-position:20px 40px}}
+@keyframes flash{0%,92%,100%{filter:none}94%{filter:brightness(2.2)}}
+@media(prefers-reduced-motion:reduce){.sky,.sky::after{animation:none!important}}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:20px;padding:18px;margin-bottom:16px;animation:in .5s ease}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+h1,h2,h3{margin:0}h2{font-size:1.05rem;margin-bottom:12px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.logo{font-weight:700;font-size:1.3rem;letter-spacing:1px}.logo b{color:var(--ac2)}
+.sb{position:relative;flex:1;min-width:220px}
+input{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--glass);color:var(--tx);font:inherit}
+button{font:inherit;color:var(--tx);cursor:pointer}
+.b{padding:10px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--glass)}
+.b:hover,.b.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ac2);outline-offset:2px}
+.dd{position:absolute;top:100%;left:0;right:0;margin-top:6px;background:var(--bg1);border:1px solid var(--bd);border-radius:12px;z-index:900;overflow:hidden}
+[data-theme=light] .dd{background:#fff}
+.dd button{display:block;width:100%;text-align:left;padding:10px 14px;border:0;background:none}.dd button:hover{background:var(--ac);color:#fff}
+.dd small{display:block;padding:8px 14px;color:var(--mu)}
+.hero{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center}
+.temp{font-size:clamp(3.5rem,12vw,6rem);font-weight:700;line-height:1;background:linear-gradient(90deg,var(--tx),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.mu{color:var(--mu);font-size:.85rem}
+.m{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.m div{background:var(--glass);border:1px solid var(--bd);border-radius:14px;padding:12px}.m b{display:block;font-size:1.15rem;margin-top:4px}
+.strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px}
+.hr{flex:0 0 78px;text-align:center;background:var(--glass);border:1px solid var(--bd);border-radius:14px;padding:10px 4px}.hr span{display:block;font-size:1.5rem}
+.row{display:grid;grid-template-columns:50px 36px 1fr 52px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
+.bar{height:6px;border-radius:6px;background:var(--bd);position:relative}.bar i{position:absolute;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,var(--ac2),var(--warn))}
+.al{display:flex;gap:12px;padding:12px;border-radius:14px;margin-bottom:10px;border-left:5px solid var(--warn);background:var(--glass)}.al.Severe{border-color:var(--bad)}.al.ok{border-color:#2ecc71}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+@media(max-width:760px){.g2{grid-template-columns:1fr}}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;gap:6px;align-items:center;margin:0 6px 6px 0;padding:6px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--glass)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:8px;text-align:left;border-bottom:1px solid var(--bd)}
+#map{height:380px;border-radius:14px;z-index:0}
+.err{border-left:5px solid var(--bad)}
+.spin{width:44px;height:44px;border:4px solid var(--bd);border-top-color:var(--ac2);border-radius:50%;animation:sp 1s linear infinite;margin:30px auto}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const{useState,useEffect,useRef,useCallback,useContext,createContext}=React;
+const html=htm.bind(React.createElement);
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const J=async u=>{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
+const WX=c=>c===0?["☀️","Clear sky"]:c===1?["🌤️","Mainly clear"]:c===2?["⛅","Partly cloudy"]:c===3?["☁️","Overcast"]:c<=48?["🌫️","Fog"]:c<=57?["🌦️","Drizzle"]:c<=67?["🌧️","Rain"]:c<=77?["❄️","Snow"]:c<=82?["🌦️","Rain showers"]:c<=86?["🌨️","Snow showers"]:["⛈️","Thunderstorm"];
+const D=["N","NE","E","SE","S","SW","W","NW"],compass=d=>D[Math.round(d/45)%8];
+const aqiLabel=a=>a<=50?"Good":a<=100?"Moderate":a<=150?"Unhealthy for sensitive groups":a<=200?"Unhealthy":a<=300?"Very unhealthy":"Hazardous";
+const key=l=>l.lat.toFixed(2)+","+l.lon.toFixed(2);
+const U=createContext({t:c=>c});
+const deg=(t,c)=>Math.round(t(c))+"°";
+const day=s=>new Date(s+"T12:00").toLocaleDateString(undefined,{weekday:"short"});
+const skyOf=c=>{const k=c.weather_code;return k>=95?"storm":(k>=51&&k<=67)||(k>=80&&k<=82)?"rain":k>=71&&k<=86?"snow":k>=45&&k<=48?"fog":k>=2?"cloud":c.is_day?"clear":"night"};
+
+const fetchWx=async l=>{
+  const q=`latitude=${l.lat}&longitude=${l.lon}`;
+  const w=await J(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,visibility,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max&timezone=auto&forecast_days=7`);
+  let aq=null;try{aq=(await J(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=us_aqi,pm2_5,pm10`)).current}catch{}
+  return{w,aq};
+};
+
+// Alerts are derived from the real forecast data (Open-Meteo has no official warning feed)
+const makeAlerts=(w,i)=>{
+  const h=w.hourly,d=w.daily,n=i+24,A=[],r=a=>a.slice(i,n).map(x=>x||0);
+  const codes=r(h.weather_code);
+  if(codes.some(c=>c>=95)){const hail=codes.some(c=>c>=96);A.push({k:"storm",i:"⛈️",t:"Thunderstorm",s:hail?"Severe":"Warning",m:"Thunderstorms forecast in the next 24 hours"+(hail?", possibly with hail.":".")})}
+  const rain=r(h.precipitation),sum=rain.reduce((a,b)=>a+b,0),mx=Math.max(...rain);
+  if(sum>=30||mx>=10)A.push({k:"rain",i:"🌧️",t:"Heavy rainfall",s:sum>=60||mx>=20?"Severe":"Warning",m:`About ${sum.toFixed(0)} mm in 24 h (peak ${mx.toFixed(1)} mm/h). Watch for waterlogging and local flooding.`});
+  const hot=Math.max(...d.temperature_2m_max.slice(0,3)),cold=Math.min(...d.temperature_2m_min.slice(0,3));
+  if(hot>=40)A.push({k:"heat",i:"🔥",t:"Heatwave",s:hot>=45?"Severe":"Warning",m:`Highs up to ${hot.toFixed(0)}°C in the next 3 days. Stay hydrated and avoid the midday sun.`});
+  if(cold<=2)A.push({k:"cold",i:"🥶",t:"Cold wave",s:cold<=-10?"Severe":"Warning",m:`Lows down to ${cold.toFixed(0)}°C in the next 3 days. Dress warmly.`});
+  const g=Math.max(d.wind_gusts_10m_max[0],d.wind_gusts_10m_max[1]);
+  if(g>=60)A.push({k:"wind",i:"💨",t:"Strong wind",s:g>=90?"Severe":"Warning",m:`Gusts up to ${g.toFixed(0)} km/h in the next 48 hours.`});
+  return A;
+};
+
+const advise=(c,h,i,aq)=>{
+  const f=c.apparent_temperature,pr=Math.max(...h.precipitation_probability.slice(i,i+12).map(x=>x||0)),uv=h.uv_index[i],vis=h.visibility[i]/1000,aqi=aq?.us_aqi;
+  const wear=f>=35?"Very light, loose cotton. Add a hat and sunglasses.":f>=28?"T-shirt and shorts or light fabrics.":f>=20?"T-shirt with a light layer for the evening.":f>=12?"Light jacket or sweater.":f>=5?"Warm jacket and closed shoes.":"Heavy coat, gloves and a scarf.";
+  const bad=pr>=60||c.wind_speed_10m>40||f>=38||f<=0||(aqi!=null&&aqi>150)||c.weather_code>=95;
+  const o=[["👕","What to wear",wear],["☂️","Umbrella",pr>=60?`Carry one: ${pr}% chance of rain in the next 12 h.`:pr>=30?`Maybe: ${pr}% chance of rain soon.`:"Not needed right now."],
+    ["🏃","Outdoor activities",bad?"Better to stay indoors or plan indoor activities.":f>=32?"Go out early morning or after sunset.":uv>=8?"Good, but use sunscreen and take shade at noon.":"Good conditions for walking, cycling or sports."],
+    ["🚗","Travel",c.weather_code>=95?"Avoid travelling during the storm if you can.":vis<2?`Low visibility (${vis.toFixed(1)} km). Drive slowly with lights on.`:pr>=60?"Allow extra time. Roads may be wet.":"No major weather disruption expected."]];
+  if(uv>=3)o.push(["🧴","Sun protection",`UV index ${uv.toFixed(0)}: use SPF 30+ and sunglasses.`]);
+  o.push(["🌬️","Air quality",aqi==null?"Air quality data is not available for this location.":`US AQI ${aqi}: ${aqiLabel(aqi)}.`+(aqi>100?" Consider a mask outdoors.":"")]);
+  return o;
+};
+
+const Chart=({data,labels,unit,color})=>{
+  const[hv,setHv]=useState(null);
+  const W=600,H=200,p=26,mn=Math.min(...data),mx=Math.max(...data),r=mx-mn||1,st=(W-2*p)/(data.length-1);
+  const X=i=>p+i*st,Y=v=>H-p-(v-mn)/r*(H-2*p),pts=data.map((v,i)=>X(i)+","+Y(v)).join(" "),id="g"+color.slice(1);
+  const mv=e=>{const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*W;setHv(Math.max(0,Math.min(data.length-1,Math.round((x-p)/st))))};
+  return html`<svg viewBox="0 0 ${W} ${H}" style=${{width:"100%"}} onMouseMove=${mv} onMouseLeave=${()=>setHv(null)} role="img" aria-label="Chart">
+    <defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color=${color} stop-opacity=".45"/><stop offset="1" stop-color=${color} stop-opacity="0"/></linearGradient></defs>
+    <polygon points=${`${X(0)},${H-p} ${pts} ${X(data.length-1)},${H-p}`} fill=${`url(#${id})`}/>
+    <polyline points=${pts} fill="none" stroke=${color} stroke-width="3" stroke-linejoin="round"/>
+    ${labels.map((l,i)=>i%4===0&&html`<text key=${i} x=${X(i)} y=${H-6} fill="currentColor" opacity=".6" font-size="11" text-anchor="middle">${l}</text>`)}
+    <text x=${p} y="14" fill="currentColor" opacity=".7" font-size="11">max ${Math.round(mx)}${unit}  min ${Math.round(mn)}${unit}</text>
+    ${hv!=null&&html`<g><line x1=${X(hv)} x2=${X(hv)} y1="20" y2=${H-p} stroke=${color} opacity=".5"/><circle cx=${X(hv)} cy=${Y(data[hv])} r="6" fill=${color}/>
+      <text x=${Math.min(Math.max(X(hv),70),W-70)} y="32" fill="currentColor" font-size="13" font-weight="700" text-anchor="middle">${labels[hv]}: ${Math.round(data[hv]*10)/10}${unit}</text></g>`}
+  </svg>`;
+};
+
+const MapView=({lat,lon})=>{
+  const el=useRef(),m=useRef({}),[on,setOn]=useState({radar:true,cloud:false}),[fr,setFr]=useState(null),[fail,setFail]=useState(false);
+  useEffect(()=>{
+    const map=L.map(el.current).setView([lat,lon],6);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);
+    m.current={map,mk:L.marker([lat,lon]).addTo(map)};
+    J("https://api.rainviewer.com/public/weather-maps.json").then(setFr).catch(()=>setFail(true));
+    return()=>map.remove();
+  },[]);
+  useEffect(()=>{const{map,mk}=m.current;map.setView([lat,lon]);mk.setLatLng([lat,lon])},[lat,lon]);
+  useEffect(()=>{
+    if(!fr)return;const{map}=m.current,ls=[];
+    const add=(f,s,o)=>{if(f)ls.push(L.tileLayer(`${fr.host}${f.path}/256/{z}/{x}/{y}/${s}.png`,{opacity:o,maxNativeZoom:7,maxZoom:18}).addTo(map))};
+    if(on.radar)add(fr.radar&&fr.radar.past.slice(-1)[0],"2/1_1",.7);
+    if(on.cloud)add(fr.satellite&&fr.satellite.infrared&&fr.satellite.infrared.slice(-1)[0],"0/0_0",.55);
+    return()=>ls.forEach(l=>map.removeLayer(l));
+  },[fr,on]);
+  const tg=k=>setOn(o=>({...o,[k]:!o[k]}));
+  return html`<div>
+    <div className="tabs"><button className=${"b "+(on.radar?"on":"")} onClick=${()=>tg("radar")}>🌧️ Rain radar</button><button className=${"b "+(on.cloud?"on":"")} onClick=${()=>tg("cloud")}>☁️ Clouds (satellite)</button></div>
+    <div id="map" ref=${el}></div>
+    <p className="mu">${fail?"Radar data could not be loaded right now.":"Radar and satellite imagery by RainViewer. Map data © OpenStreetMap contributors."}</p>
+  </div>`;
+};
+
+const Compare=({favs})=>{
+  const{t}=useContext(U),[rows,setR]=useState(null),[e,setE]=useState(false);
+  useEffect(()=>{
+    if(favs.length<2){setR(null);return}
+    setE(false);
+    J(`https://api.open-meteo.com/v1/forecast?latitude=${favs.map(f=>f.lat)}&longitude=${favs.map(f=>f.lon)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=precipitation_probability_max&forecast_days=1&timezone=auto`)
+      .then(d=>setR(Array.isArray(d)?d:[d])).catch(()=>setE(true));
+  },[favs]);
+  if(favs.length<2)return html`<p className="mu">Save at least 2 cities with the ☆ button to compare them side by side.</p>`;
+  if(e)return html`<p className="mu">Could not load comparison data. Try again later.</p>`;
+  if(!rows)return html`<div className="spin"></div>`;
+  return html`<div style=${{overflowX:"auto"}}><table><thead><tr><th>City</th><th>Sky</th><th>Temp</th><th>Feels</th><th>Humidity</th><th>Wind</th><th>Rain</th></tr></thead><tbody>
+    ${rows.map((r,i)=>html`<tr key=${i}><td>${favs[i].name}</td><td>${WX(r.current.weather_code)[0]}</td><td>${deg(t,r.current.temperature_2m)}</td><td>${deg(t,r.current.apparent_temperature)}</td><td>${r.current.relative_humidity_2m}%</td><td>${Math.round(r.current.wind_speed_10m)} km/h</td><td>${r.daily.precipitation_probability_max[0]??0}%</td></tr>`)}
+  </tbody></table></div>`;
+};
+
+const App=()=>{
+  const[loc,setLoc]=useState(()=>ld("wxp_loc",null)),[d,setD]=useState(null),[st,setSt]=useState(loc?"loading":"idle"),[err,setErr]=useState(""),
+    [unit,setUnit]=useState(ld("wxp_u","C")),[theme,setTheme]=useState(ld("wxp_th","dark")),[favs,setFavs]=useState(ld("wxp_f",[])),[hist,setHist]=useState(ld("wxp_h",[])),
+    [notif,setNotif]=useState(ld("wxp_n",false)),[upd,setUpd]=useState(null),[tab,setTab]=useState("t"),[q,setQ]=useState(""),[res,setRes]=useState([]),[open,setOpen]=useState(false),[gps,setGps]=useState(false);
+  const seen=useRef(new Set());
+  const t=c=>unit==="F"?c*9/5+32:c;
+
+  const load=useCallback(async(l,quiet)=>{
+    if(!quiet)setSt("loading");
+    try{setD(await fetchWx(l));setUpd(new Date());setSt("ok");setErr("")}
+    catch(e){setErr("Could not load weather ("+e.message+"). Check your connection and try again.");setSt(s=>quiet&&s==="ok"?"ok":"error")}
+  },[]);
+  const choose=l=>{setLoc(l);setQ("");setOpen(false);setHist(h=>{const n=[l,...h.filter(x=>key(x)!==key(l))].slice(0,6);sv("wxp_h",n);return n})};
+  const locate=()=>{
+    if(!navigator.geolocation){setErr("Geolocation is not supported by this browser. Search for a city instead.");setSt(s=>s==="ok"?s:"error");return}
+    setGps(true);
+    navigator.geolocation.getCurrentPosition(async p=>{
+      const lat=+p.coords.latitude.toFixed(4),lon=+p.coords.longitude.toFixed(4);let name="Current location",country="";
+      try{const r=await J(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lon}`),a=r.address||{};name=a.city||a.town||a.village||a.county||a.state||name;country=a.country||""}catch{}
+      setGps(false);choose({name,country,lat,lon});
+    },e=>{setGps(false);setErr(e.code===1?"Location permission denied. Allow location access in your browser, or search for a city.":"Could not detect your location. Search for a city instead.");setSt(s=>s==="ok"?s:"error")},{timeout:12000,maximumAge:300000});
+  };
+
+  useEffect(()=>{if(!loc)locate()},[]);
+  useEffect(()=>{if(loc){sv("wxp_loc",loc);load(loc)}},[loc]);
+  useEffect(()=>{if(!loc)return;const id=setInterval(()=>load(loc,true),600000);return()=>clearInterval(id)},[loc]);
+  useEffect(()=>{document.documentElement.dataset.theme=theme;sv("wxp_th",theme)},[theme]);
+  useEffect(()=>sv("wxp_u",unit),[unit]);
+  useEffect(()=>{
+    if(q.trim().length<2){setRes([]);return}
+    const id=setTimeout(()=>J(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=6`).then(r=>setRes((r.results||[]).map(x=>({name:x.name,country:x.country||"",admin:x.admin1||"",lat:x.latitude,lon:x.longitude})))).catch(()=>setRes([])),350);
+    return()=>clearTimeout(id);
+  },[q]);
+
+  const i=d?Math.max(0,d.w.hourly.time.indexOf(d.w.current.time.slice(0,13)+":00")):0;
+  const alerts=d?makeAlerts(d.w,i):[];
+  useEffect(()=>{
+    if(!notif||!d||!("Notification" in window)||Notification.permission!=="granted")return;
+    alerts.forEach(a=>{const k=key(loc)+a.k;if(!seen.current.has(k)){seen.current.add(k);new Notification(`${a.t} (${a.s}) - ${loc.name}`,{body:a.m})}});
+  },[d,notif]);
+
+  const toggleN=async()=>{
+    if(!("Notification" in window)){setErr("Notifications are not supported in this browser.");return}
+    if(notif){setNotif(false);sv("wxp_n",false);return}
+    if(await Notification.requestPermission()==="granted"){setNotif(true);sv("wxp_n",true)}else setErr("Notification permission was not granted.");
+  };
+  const isFav=loc&&favs.some(f=>key(f)===key(loc));
+  const toggleFav=()=>{const n=isFav?favs.filter(f=>key(f)!==key(loc)):[...favs,loc].slice(-4);setFavs(n);sv("wxp_f",n)};
+
+  const header=html`<div className="top">
+    <div className="logo">WEATHER <b>X</b> PRO</div>
+    <div className="sb">
+      <input type="search" placeholder="Search city..." aria-label="Search city" value=${q} onChange=${e=>{setQ(e.target.value);setOpen(true)}} onFocus=${()=>setOpen(true)}
+        onKeyDown=${e=>{if(e.key==="Enter"&&res[0])choose(res[0]);if(e.key==="Escape")setOpen(false)}}/>
+      ${open&&html`<div className="dd">
+        ${res.map(r=>html`<button key=${key(r)} onClick=${()=>choose(r)}>${r.name}, ${r.admin?r.admin+", ":""}${r.country}</button>`)}
+        ${!res.length&&q.trim().length>=2&&html`<small>No matches yet...</small>`}
+        ${q.trim().length<2&&hist.length>0&&html`<small>Recent searches</small>`}
+        ${q.trim().length<2&&hist.map(r=>html`<button key=${"h"+key(r)} onClick=${()=>choose(r)}>🕘 ${r.name}${r.country?", "+r.country:""}</button>`)}
+        <button onClick=${()=>setOpen(false)} style=${{textAlign:"center",opacity:.6}}>Close</button></div>`}
+    </div>
+    <button className="b" onClick=${locate} disabled=${gps}>${gps?"Locating...":"📍 My location"}</button>
+    <button className="b" onClick=${()=>setUnit(u=>u==="C"?"F":"C")} aria-label="Switch temperature unit">°${unit==="C"?"C → F":"F → C"}</button>
+    <button className="b" onClick=${()=>setTheme(x=>x==="dark"?"light":"dark")} aria-label="Toggle theme">${theme==="dark"?"☀️ Light":"🌙 Dark"}</button>
+    <button className=${"b "+(notif?"on":"")} onClick=${toggleN} aria-pressed=${notif}>🔔 Alerts ${notif?"on":"off"}</button>
+    <button className="b" onClick=${()=>loc?load(loc):locate()} aria-label="Refresh">⟳</button>
+  </div>`;
+
+  let body;
+  if(st==="loading"||(st==="idle"&&gps))body=html`<div className="card"><div className="spin"></div><p className="mu" style=${{textAlign:"center"}}>Fetching live weather...</p></div>`;
+  else if(!d)body=html`<div className=${"card "+(err?"err":"")}><h2>Welcome to WEATHER X PRO</h2><p>${err||"Allow location access to see live weather for where you are, or search for any city above."}</p>
+    <button className="b on" onClick=${locate}>📍 Detect my location</button>${loc&&html` <button className="b" onClick=${()=>load(loc)}>Retry</button>`}</div>`;
+  else{
+    const w=d.w,c=w.current,h=w.hourly,dl=w.daily,aq=d.aq,[ic,lb]=WX(c.weather_code);
+    const lo=Math.min(...dl.temperature_2m_min),hi=Math.max(...dl.temperature_2m_max);
+    const sl=a=>a.slice(i,i+24),lab=h.time.slice(i,i+24).map(x=>x.slice(11,16));
+    const T={t:{n:"Temperature",d:sl(h.temperature_2m).map(t),u:"°"+unit,c:"#ff7a45"},h:{n:"Humidity",d:sl(h.relative_humidity_2m),u:"%",c:"#00d4ff"},w:{n:"Wind",d:sl(h.wind_speed_10m),u:" km/h",c:"#7cf29a"},r:{n:"Rain probability",d:sl(h.precipitation_probability).map(x=>x||0),u:"%",c:"#2f8cff"}}[tab];
+    const metrics=[["🌡️","Feels like",deg(t,c.apparent_temperature)],["💧","Humidity",c.relative_humidity_2m+"%"],["🌬️","Wind",`${Math.round(c.wind_speed_10m)} km/h ${compass(c.wind_direction_10m)}`],["💨","Gusts",Math.round(c.wind_gusts_10m)+" km/h"],["⏲️","Pressure",Math.round(c.pressure_msl)+" hPa"],["👁️","Visibility",(h.visibility[i]/1000).toFixed(1)+" km"],["🔆","UV index",h.uv_index[i].toFixed(1)],["💦","Dew point",deg(t,h.dew_point_2m[i])],["☁️","Cloud cover",c.cloud_cover+"%"],["🌅","Sunrise",dl.sunrise[0].slice(11)],["🌇","Sunset",dl.sunset[0].slice(11)],["🍃","Air quality (US AQI)",aq&&aq.us_aqi!=null?`${aq.us_aqi} · ${aqiLabel(aq.us_aqi)}`:"Not available"]];
+    const cmp=[["Max / Min",k=>deg(t,dl.temperature_2m_max[k])+" / "+deg(t,dl.temperature_2m_min[k])],["Rain chance",k=>(dl.precipitation_probability_max[k]??0)+"%"],["Rain total",k=>dl.precipitation_sum[k]+" mm"],["Max wind",k=>Math.round(dl.wind_speed_10m_max[k])+" km/h"],["Max UV",k=>dl.uv_index_max[k].toFixed(1)],["Conditions",k=>WX(dl.weather_code[k]).join(" ")]];
+    body=html`<div>
+      <div className="sky ${skyOf(c)}"></div>
+      ${err&&html`<div className="card err">⚠️ ${err}</div>`}
+      <div className="card hero">
+        <div><h1>${loc.name}</h1><div className="mu">${loc.country} · ${loc.lat.toFixed(2)}°, ${loc.lon.toFixed(2)}°</div>
+          <div className="mu">Last updated ${upd?upd.toLocaleTimeString():"-"} · auto-refresh every 10 min</div>
+          <button className=${"b "+(isFav?"on":"")} style=${{marginTop:10}} onClick=${toggleFav} aria-pressed=${isFav}>${isFav?"★ Saved":"☆ Save city"}</button></div>
+        <div style=${{textAlign:"right"}}><div className="temp">${deg(t,c.temperature_2m)}<small style=${{fontSize:"1.6rem"}}>${unit}</small></div><div style=${{fontSize:"1.2rem"}}>${ic} ${lb}</div>
+          <div className="mu">H ${deg(t,dl.temperature_2m_max[0])} · L ${deg(t,dl.temperature_2m_min[0])}</div></div>
+      </div>
+
+      <div className="card"><h2>⚠️ Weather alerts</h2>
+        ${alerts.length?alerts.map(a=>html`<div key=${a.k} className=${"al "+a.s}><div style=${{fontSize:"1.8rem"}}>${a.i}</div><div><b>${a.t}</b> · ${a.s}<div>${a.m}</div><div className="mu">Source: Open-Meteo forecast model (derived alert, not an official warning)</div></div></div>`)
+          :html`<div className="al ok"><div style=${{fontSize:"1.8rem"}}>✅</div><div>No extreme weather expected in the next 24 hours.</div></div>`}
+        <p className="mu">Official flood and weather warnings are not provided by Open-Meteo. Check your national weather service or the <a href="https://severeweather.wmo.int" target="_blank" rel="noopener" style=${{color:"var(--ac2)"}}>WMO Severe Weather portal</a>.</p></div>
+
+      <div className="card"><h2>Live conditions</h2><div className="m">${metrics.map(([a,b,v])=>html`<div key=${b}><span className="mu">${a} ${b}</span><b>${v}</b></div>`)}</div></div>
+
+      <div className="card"><h2>Next 24 hours</h2><div className="strip">${h.time.slice(i,i+24).map((x,k)=>html`<div className="hr" key=${x}><div className="mu">${k?x.slice(11,16):"Now"}</div><span>${WX(h.weather_code[i+k])[0]}</span><b>${deg(t,h.temperature_2m[i+k])}</b><div className="mu">💧${h.precipitation_probability[i+k]??0}%</div></div>`)}</div></div>
+
+      <div className="g2">
+        <div className="card"><h2>7-day forecast</h2>${dl.time.map((x,k)=>html`<div className="row" key=${x}><b>${k?day(x):"Today"}</b><span style=${{fontSize:"1.4rem"}}>${WX(dl.weather_code[k])[0]}</span>
+          <div><div className="bar"><i style=${{left:((dl.temperature_2m_min[k]-lo)/(hi-lo||1)*100)+"%",right:(100-(dl.temperature_2m_max[k]-lo)/(hi-lo||1)*100)+"%"}}></i></div><div className="mu">${deg(t,dl.temperature_2m_min[k])} – ${deg(t,dl.temperature_2m_max[k])} · 💧${dl.precipitation_probability_max[k]??0}%</div></div><span className="mu">${dl.precipitation_sum[k]} mm</span></div>`)}</div>
+        <div className="card"><h2>Today vs tomorrow</h2><table><thead><tr><th></th><th>Today</th><th>Tomorrow</th></tr></thead><tbody>${cmp.map(([n,f])=>html`<tr key=${n}><td className="mu">${n}</td><td>${f(0)}</td><td>${f(1)}</td></tr>`)}</tbody></table></div>
+      </div>
+
+      <div className="card"><h2>Analytics · next 24 hours</h2>
+        <div className="tabs">${Object.entries({t:"🌡️ Temperature",h:"💧 Humidity",w:"🌬️ Wind",r:"🌧️ Rain probability"}).map(([k,n])=>html`<button key=${k} className=${"b "+(tab===k?"on":"")} onClick=${()=>setTab(k)}>${n}</button>`)}</div>
+        <${Chart} data=${T.d} labels=${lab} unit=${T.u} color=${T.c}/></div>
+
+      <div className="card"><h2>🧠 Smart advisor</h2><div className="g3">${advise(c,h,i,aq).map(([a,b,v])=>html`<div className="al" style=${{borderColor:"var(--ac)"}} key=${b}><div style=${{fontSize:"1.8rem"}}>${a}</div><div><b>${b}</b><div>${v}</div></div></div>`)}</div></div>
+
+      <div className="card"><h2>🗺️ Weather map</h2><${MapView} lat=${loc.lat} lon=${loc.lon}/></div>
+    </div>`;
+  }
+
+  return html`<${U.Provider} value=${{t}}><div className="wrap">${header}${body}
+    <div className="card"><h2>⭐ Saved cities & comparison</h2>
+      <div>${favs.map(f=>html`<button className="chip" key=${key(f)} onClick=${()=>choose(f)}>${f.name}</button>`)}${!favs.length&&html`<span className="mu">No saved cities yet.</span>`}</div>
+      <${Compare} favs=${favs}/></div>
+    <p className="mu" style=${{textAlign:"center"}}>Data: Open-Meteo · Geocoding: Open-Meteo & OpenStreetMap Nominatim · Radar: RainViewer</p></div><//>`;
+};
+ReactDOM.createRoot(document.getElementById("root")).render(html`<${App}/>`);
+</script>
+</body>
+</html>
