@@ -208,7 +208,7 @@ Released under the [MIT License](LICENSE).
 
 <div align="center">
 
-Made with ❤️ by **Your Name**
+Made with ❤️ by **Astha Pandey**
 
 If you like this project, give it a ⭐ on GitHub.
 
